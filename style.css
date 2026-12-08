@@ -4,32 +4,38 @@
      얹는 글자색을 배경 밝기에 따라 골라 대비를 지키는 용도(dataviz: 칠 안 라벨은
      칠의 밝기로 흰/잉크를 고른다). */
   :root {
-    --canvas: #FEF7F4; --surface: #FFFFFF; --ink: #262230; --secondary-ink: #77707E;
+    --canvas: #F3F1F7; --surface: #FFFFFF; --ink: #211C29; --secondary-ink: #736C7D;
     --deep-water: #3F3159; --tide: #8E7FB8; --sunset: #EE8468; --sandbar: #F0D8B8;
-    --error: #8C2121; --line: rgba(0, 0, 0, 0.07); --subtle: rgba(0, 0, 0, 0.045);
+    --error: #B0302B; --line: rgba(33, 28, 41, 0.08); --subtle: rgba(33, 28, 41, 0.05);
     --ink-invert: #FFFFFF;
     /* 칠 면적이 없는 2px 선은 sandbar 원색이 라이트에서 안 보인다 — 차트 전용 진한 파생값. */
     --series-idea: #A98A4F;
+    /* 개요 맨 위 큰 카드의 바탕과 탭 바. 큰 숫자 하나에 눈이 먼저 가게 그 카드만 칠한다. */
+    --hero: #E4DCF5; --bar: #241D2E; --bar-ink: #FFFFFF;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --canvas: #17131B; --surface: #242029; --ink: #F6F0F8; --secondary-ink: #B8B0BD;
-      --deep-water: #C9BAED; --tide: #B8A7E2; --sunset: #FF9B7D; --sandbar: #C9A978;
-      --error: #FF999E; --line: rgba(255, 255, 255, 0.12); --subtle: rgba(255, 255, 255, 0.08);
+      --canvas: #131017; --surface: #1F1B25; --ink: #F6F0F8; --secondary-ink: #B3ABBA;
+      --deep-water: #C9BAED; --tide: #A796D6; --sunset: #FF9B7D; --sandbar: #C9A978;
+      --error: #FF999E; --line: rgba(255, 255, 255, 0.10); --subtle: rgba(255, 255, 255, 0.07);
       --ink-invert: #15111A;
       --series-idea: #C9A978;
+      --hero: #2C2440; --bar: #0C0A0F; --bar-ink: #F6F0F8;
     }
   }
   * { box-sizing: border-box; margin: 0; }
   body {
     background: var(--canvas); color: var(--ink);
-    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
-    /* 커플 표가 열 12개라 좁으면 필요한 것 열이 스크롤 밖으로 밀린다. */
-    padding: 16px; max-width: 1200px; margin: 0 auto;
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif;
+    -webkit-font-smoothing: antialiased; line-height: 1.45;
   }
-  h1 { font-size: 20px; margin: 8px 0 16px; }
-  h2 { font-size: 15px; margin: 24px 0 8px; color: var(--secondary-ink); font-weight: 600; }
-  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; position: relative; }
+  /* 커플 표가 열 12개라 좁으면 필요한 것 열이 스크롤 밖으로 밀린다 — 폭은 넓게, 여백은 폰에서 줄인다. */
+  .page { max-width: 1320px; margin: 0 auto; padding: 0 24px 48px; }
+  @media (max-width: 700px) { .page { padding: 0 12px 32px; } }
+  h1 { font-size: 24px; font-weight: 800; letter-spacing: -0.01em; }
+  h2 { font-size: 15px; margin: 28px 0 10px; color: var(--ink); font-weight: 700; }
+  h2 .muted { font-weight: 400; margin-left: 4px; }
+  .card { background: var(--surface); border-radius: 18px; padding: 18px; position: relative; }
   .muted { color: var(--secondary-ink); font-size: 13px; }
   .error { color: var(--error); font-size: 14px; margin-top: 8px; }
   .empty { color: var(--secondary-ink); font-size: 14px; padding: 12px 0; }
@@ -42,7 +48,7 @@
   .dot { display: inline-block; width: 8px; height: 8px; border-radius: 4px; margin-right: 6px; vertical-align: 1px; }
   .dot.ok { background: var(--tide); }
   .dot.stale { background: var(--error); }
-  .status-row { display: flex; justify-content: space-between; gap: 16px; font-size: 13px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .status-row { display: flex; justify-content: space-between; gap: 16px; font-size: 13px; padding: 7px 0; border-bottom: 1px solid var(--line); }
   .status-row > span:last-child { text-align: right; }
   /* 이름은 줄어들지 않게 — 값이 길면 "위/젯/별"처럼 이름이 한 글자씩 꺾였다. 긴 이름만 절반까지 차지하고 줄을 바꾼다. */
   .status-row > span:first-child { flex: 0 0 auto; max-width: 55%; }
@@ -55,14 +61,15 @@
   }
   button {
     width: 100%; padding: 12px; font-size: 16px; border: 0; border-radius: 10px;
-    background: var(--sunset); color: #fff; font-weight: 600; margin-top: 12px; cursor: pointer;
+    background: var(--deep-water); color: var(--ink-invert); font-weight: 600; margin-top: 12px; cursor: pointer;
   }
   button.quiet { background: transparent; color: var(--secondary-ink); font-weight: 400; font-size: 13px; }
   button:disabled { opacity: 0.5; }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  button:focus-visible, a:focus-visible { outline: 2px solid var(--tide); outline-offset: 2px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
   .tile { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
   .tile b {
-    display: block; font-size: 22px; margin-top: 2px; font-weight: 600;
+    display: block; font-size: 22px; margin-top: 2px; font-weight: 700;
     font-variant-numeric: proportional-nums; /* 큰 숫자는 고정폭이면 헐거워 보인다 */
   }
   /* 값 칸은 내용만큼 — 76px 고정이면 "14명 · 제거 7 · 탭 656"이 두 줄로 꺾여 막대와 어긋난다. */
@@ -77,7 +84,8 @@
     border-collapse: collapse; font-size: 13px; width: 100%;
     font-variant-numeric: tabular-nums; /* 표 안에서는 숫자 자릿수가 맞아야 세로로 읽힌다 */
   }
-  th, td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--line); }
+  th, td { padding: 7px 8px; text-align: right; border-bottom: 1px solid var(--line); }
+  th { color: var(--secondary-ink); font-weight: 600; }
   th:first-child, td:first-child { text-align: left; }
   .scroll { overflow-x: auto; }
   .retention-key { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 12px; }
@@ -92,27 +100,39 @@
     transform: translate(-50%, -100%); opacity: 0; transition: opacity .1s; z-index: 2;
   }
   #dashboard, #login { display: none; }
+  #login { max-width: 420px; margin: 18vh auto 0; padding: 0 16px; }
+  .login-title { margin-bottom: 14px; }
 
-  /* 탭 바는 화면 위에 상주한다 — 스크롤 깊은 추세 탭에서도 이동이 한 손가락. */
-  .tabbar {
-    position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 4px;
-    background: var(--canvas); padding: 8px 0; margin: 0 0 8px;
-    border-bottom: 1px solid var(--line);
-  }
+  /* 탭 바: 진한 띠 하나. 좁은 화면에서 탭 글자가 세로로 꺾이면 탭인지 알아볼 수 없다 —
+     라벨은 줄바꿈하지 않고 탭 줄만 가로로 민다. */
+  .topbar { position: sticky; top: 0; z-index: 5; background: var(--bar); color: var(--bar-ink); }
+  .topbar-inner { max-width: 1320px; margin: 0 auto; padding: 0 24px; height: 52px; display: flex; align-items: center; gap: 20px; }
+  .brand { font-weight: 800; font-size: 16px; white-space: nowrap; }
+  .brand span { font-weight: 500; opacity: .6; margin-left: 2px; }
+  .tabbar { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 0; }
+  .tabbar::-webkit-scrollbar { display: none; }
   .tab {
-    width: auto; margin: 0; padding: 8px 14px; font-size: 14px; font-weight: 600;
-    background: transparent; color: var(--secondary-ink); border-radius: 10px;
+    width: auto; margin: 0; padding: 7px 12px; font-size: 14px; font-weight: 500; white-space: nowrap;
+    background: transparent; color: var(--bar-ink); opacity: .62; border-radius: 8px;
   }
-  .tab[aria-selected="true"] { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
-  .tab-meta { margin-left: auto; display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--secondary-ink); }
-  .tab-meta .quiet { width: auto; margin: 0; padding: 6px 8px; }
-  /* 좁은 화면에서 탭 글자가 세로로 꺾이면 탭인지 알아볼 수 없다 — 라벨은 절대
-     줄바꿈하지 않고, 기준 시각·버튼 묶음만 아랫줄로 내린다. */
-  .tab, .tab-meta .quiet { white-space: nowrap; }
-  #generated-at { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  @media (max-width: 480px) {
-    .tabbar { flex-wrap: wrap; }
-    .tab-meta { width: 100%; justify-content: flex-end; }
+  .tab:hover { opacity: .9; }
+  .tab[aria-selected="true"] { opacity: 1; font-weight: 700; background: rgba(255, 255, 255, .12); }
+  .tab-meta { display: flex; align-items: center; gap: 2px; }
+  .tab-meta .quiet { width: auto; margin: 0; padding: 6px 8px; color: var(--bar-ink); opacity: .62; white-space: nowrap; }
+  .tab-meta .quiet:hover { opacity: 1; }
+  .page-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; margin: 26px 0 18px; }
+  #generated-at { font-size: 13px; }
+  button.reload {
+    width: auto; margin: 0 0 0 auto; padding: 6px 14px; font-size: 13px; font-weight: 600; border-radius: 999px;
+    background: var(--surface); color: var(--ink); align-self: center;
+  }
+  @media (max-width: 700px) {
+    .topbar-inner { padding: 0 8px 0 12px; gap: 8px; }
+    .brand span { display: none; }
+    .tab { padding: 7px 9px; font-size: 14px; }
+    .tab-meta { display: none; }
+    .page-head { margin: 18px 0 14px; }
+    h1 { font-size: 21px; }
   }
 
   /* 스켈레톤: 로딩을 스피너가 아니라 곧 올 모양으로 보여준다. */
@@ -152,7 +172,6 @@
     display: inline-block; min-width: 18px; margin-left: 5px; padding: 0 5px; border-radius: 9px;
     background: var(--error); color: var(--ink-invert); font-size: 11px; line-height: 18px; text-align: center;
   }
-  .tiles { grid-template-columns: repeat(3, 1fr); }
   @media (max-width: 520px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
   .tile .delta { display: block; font-size: 12px; font-weight: 400; margin-top: 2px; }
   /* 개요 핵심 지표: 큰 숫자 아래 증감 칩, 그 아래 해석 한두 줄 */
@@ -320,3 +339,188 @@
     display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px;
     padding: 8px 10px; margin-bottom: 8px; border-radius: 8px; background: color-mix(in srgb, var(--sunset) 12%, transparent);
   }
+
+  /* ── 개요 격자 ────────────────────────────────────────────────────────────
+     MAKIKO 관리 화면처럼 한 화면에 핵심을 깐다: 왼쪽 위 큰 카드 하나(신규 가입)에 눈이 먼저 가고,
+     나머지는 카드 하나가 질문 하나에 답한다. 넓은 화면 12칸, 중간 12칸 재배치, 폰은 한 줄. */
+  /* 같은 줄 카드는 키를 맞춘다(stretch) — 내용만큼만 두면 줄마다 아래 끝이 들쭉날쭉해진다.
+     남는 높이는 카드 안의 차트·표가 채우고(flex:1), 꼬리 줄은 바닥에 붙인다. */
+  .ov { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; align-items: stretch; }
+  .ov > * { grid-column: span 12; min-width: 0; }
+  .ov .card, .ov-hero { display: flex; flex-direction: column; }
+  .ov .card > .body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .ov-hero { grid-column: span 5; }
+  .ov-kpis { grid-column: span 4; }
+  .ov-members { grid-column: span 3; }
+  .ov-promo { grid-column: span 12; }
+  .ov-journey { grid-column: span 7; }
+  .ov-dau { grid-column: span 5; }
+  .ov-matrix { grid-column: span 7; }
+  .ov-todo { grid-column: span 5; }
+  .ov-features, .ov-side { grid-column: span 12; }
+  @media (max-width: 1180px) {
+    .ov-hero { grid-column: span 7; } .ov-kpis { grid-column: span 5; }
+    .ov-members { grid-column: span 5; } .ov-journey { grid-column: span 7; }
+    .ov-dau, .ov-matrix, .ov-todo { grid-column: span 12; }
+  }
+  @media (max-width: 760px) {
+    .ov { grid-template-columns: 1fr; gap: 12px; }
+    .ov > * { grid-column: 1 / -1 !important; }
+    /* 폰에서는 할 일을 숫자 바로 밑으로 — 들어오자마자 손댈 것부터. */
+    .ov-hero { order: 1; } .ov-kpis { order: 2; } .ov-todo { order: 3; } .ov-promo { order: 4; }
+    .ov-members { order: 5; } .ov-journey { order: 6; } .ov-dau { order: 7; }
+    .ov-matrix { order: 8; } .ov-features { order: 9; } .ov-side { order: 10; }
+    .ov-promo.past-only { order: 11; }
+  }
+  .ov-promo.past-only { order: 20; }
+
+  /* 다른 탭: 같은 격자에 폭 칸만 붙인다(s4·s5·s6·s7·s12). col은 카드 둘을 세로로 쌓은 기둥. */
+  .ov > .s4 { grid-column: span 4; } .ov > .s5 { grid-column: span 5; } .ov > .s6 { grid-column: span 6; }
+  .ov > .s7 { grid-column: span 7; } .ov > .s12 { grid-column: span 12; }
+  .col { display: flex; flex-direction: column; gap: 14px; }
+  .col > .card:last-child { flex: 1; }
+  /* 긴 목록(거래·커플·피드백)은 카드 안에서 스크롤 — 옆 카드와 키를 맞추려고 끝없이 늘리지 않는다. */
+  .card.tall > .body { max-height: 560px; overflow: auto; }
+  .panel-note { margin: -8px 0 14px; font-size: 13px; }
+  .ov .pulse { max-height: 520px; }
+  /* 맥박처럼 끝없이 긴 카드는 옆 기둥 키에 맞춰 잘리고 안에서 스크롤 — 제 키를 주장하면 옆 카드 밑이 빈다. */
+  @media (min-width: 1181px) {
+    .ov > .fit { contain: size; }
+    .ov > .fit .pulse { max-height: none; flex: 1; min-height: 0; }
+  }
+  /* 긴 표는 머리를 붙잡아 둔다 — 스크롤하다 열 이름을 잃지 않게. */
+  /* 국가 막대는 한 줄 전체에 두면 너무 길다 — 넓은 화면에선 두 단으로. */
+  @media (min-width: 1000px) {
+    .ov .card > #countries { display: grid; grid-template-columns: 1fr 1fr; column-gap: 36px; }
+    .ov .card > #countries > details, .ov .card > #countries > .legend { grid-column: 1 / -1; }
+  }
+  .card.tall thead th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
+  @media (max-width: 1180px) {
+    .ov > .s5, .ov > .s7 { grid-column: span 12; }
+    .ov > .s4 { grid-column: span 6; }
+  }
+  .ov h3 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; font-size: 15px; font-weight: 700; margin-bottom: 14px; }
+  .ov h3 .muted { font-weight: 400; }
+  /* 설명은 접어 둔다 — 지우면 숫자를 못 믿는다. ⓘ를 누르면 그 카드의 설명만 펼친다(폰엔 hover가 없다). */
+  .ov .hint { display: none; }
+  .ov .hints-open .hint { display: block; }
+  button.info-toggle {
+    width: 18px; height: 18px; margin: 0; padding: 0; border-radius: 9px; align-self: center;
+    font: italic 600 11px/18px Georgia, serif; background: var(--subtle); color: var(--secondary-ink);
+  }
+  .hints-open button.info-toggle { background: var(--deep-water); color: var(--ink-invert); }
+  .count {
+    display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 10px; text-align: center;
+    background: var(--subtle); color: var(--ink); font-size: 12px; line-height: 20px; font-weight: 600;
+  }
+
+  /* 큰 카드: 기간을 바꿔 가며 가입이 몰린 날을 바로 본다 */
+  .ov-hero { background: var(--hero); border-radius: 22px; padding: 20px 22px; }
+  .hero-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .hero-head h3 { margin: 0; }
+  .seg { display: inline-flex; padding: 3px; border-radius: 999px; background: color-mix(in srgb, var(--surface) 55%, transparent); }
+  .seg button {
+    width: auto; margin: 0; padding: 5px 12px; font-size: 13px; font-weight: 500; border-radius: 999px;
+    background: transparent; color: var(--secondary-ink);
+  }
+  .seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 700; }
+  .hero-num { font-size: 46px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; margin-top: 10px; font-variant-numeric: tabular-nums; }
+  .hero-num small { font-size: 20px; font-weight: 600; margin-left: 3px; letter-spacing: 0; }
+  .hero-delta { margin-top: 6px; font-size: 13px; }
+  .hero-countries { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .hero-countries span {
+    padding: 3px 10px; border-radius: 999px; font-size: 13px;
+    background: color-mix(in srgb, var(--surface) 70%, transparent);
+  }
+  .hero-countries b { margin-left: 4px; }
+  .hbars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; align-items: end; height: auto; min-height: 48px; flex: 1; margin-top: 14px; }
+  .hbars i { display: block; min-height: 2px; border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--deep-water) 22%, transparent); }
+  .hbars i.in { background: var(--deep-water); }
+  /* 오늘은 아직 차는 중이다 — 같은 색으로 칠하면 하루가 끝난 것처럼 읽힌다. */
+  .hbars i.partial { background: repeating-linear-gradient(135deg, var(--deep-water) 0 3px, transparent 3px 6px); }
+  .hbars-axis { display: flex; justify-content: space-between; font-size: 11px; margin-top: 5px; }
+  .hero-foot { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--deep-water) 14%, transparent); }
+  .hero-foot b { display: block; font-size: 19px; font-weight: 700; margin-top: 1px; }
+
+  /* 작은 숫자 카드 넷 */
+  .ov-kpis { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 14px; }
+  .ov-kpis .tile { display: flex; flex-direction: column; }
+  .ov-kpis .tile .kpi-delta { margin-top: 8px; }
+  .ov-kpis .tile { border: 0; border-radius: 18px; padding: 16px; }
+  .ov-kpis .tile > .muted:first-child { font-size: 13px; font-weight: 600; color: var(--ink); }
+  .ov-kpis .tile > .muted:first-child .muted { font-weight: 400; }
+  .ov-kpis .tile b { font-size: 26px; font-weight: 800; letter-spacing: -0.01em; margin-top: 8px; }
+  @media (max-width: 760px) { .ov-kpis .tile b { font-size: 23px; } }
+
+  /* 멤버십 분포: 한 줄 막대 + 목록 */
+  .stack { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: var(--subtle); gap: 2px; }
+  .stack i { display: block; height: 100%; }
+  /* 남는 높이는 줄 사이로 고르게 — 한곳에 몰리면 카드 가운데 구멍이 난다. */
+  .legend-rows { margin: 8px 0 12px; flex: 1; display: flex; flex-direction: column; justify-content: space-around; }
+  .legend-rows .status-row { font-size: 14px; }
+  .legend-rows i { display: inline-block; width: 9px; height: 9px; border-radius: 5px; margin-right: 8px; }
+  .legend-rows b { font-variant-numeric: tabular-nums; }
+  .decide { margin-top: auto; padding: 10px 12px; border-radius: 12px; background: var(--subtle); font-size: 13px; line-height: 1.5; }
+
+  /* 커플 여정: MAKIKO '진행 중인 일'처럼 단계마다 숫자 하나 */
+  .stages { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .stage { display: flex; flex-direction: column; gap: 3px; padding: 2px 12px; border-left: 1px solid var(--line); width: auto; margin: 0; border-radius: 0; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer; }
+  .stage:first-child { border-left: 0; padding-left: 0; }
+  .stage .sl { font-size: 12px; color: var(--secondary-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stage .sn { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .stage .sp { font-size: 12px; color: var(--secondary-ink); }
+  .stage .sbar { height: 4px; border-radius: 2px; background: var(--subtle); overflow: hidden; margin: 4px 0 2px; }
+  .stage .sbar i { display: block; height: 100%; background: var(--tide); }
+  .stage:hover .sn { color: var(--deep-water); }
+  .stuck-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 14px; }
+  .stuck-row button {
+    width: auto; margin: 0; padding: 5px 10px; font-size: 12px; font-weight: 500; border-radius: 999px;
+    background: color-mix(in srgb, var(--sunset) 14%, transparent); color: var(--ink);
+  }
+  @media (max-width: 760px) {
+    .stages { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 14px; }
+    .stage:nth-child(4) { border-left: 0; padding-left: 0; }
+    .stage .sn { font-size: 24px; }
+  }
+
+  /* 막대 차트(일간 활성) */
+  .vbars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; align-items: end; min-height: 80px; flex: 1; }
+  .vbars i { display: block; min-height: 2px; border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--tide) 45%, transparent); }
+  .vbars i.last { background: var(--deep-water); }
+  .vbars i.partial { background: repeating-linear-gradient(135deg, var(--deep-water) 0 3px, transparent 3px 6px); }
+  .vbars-axis { display: flex; justify-content: space-between; font-size: 11px; margin-top: 5px; }
+  .dau-top { display: flex; align-items: baseline; gap: 10px; margin: -4px 0 12px; }
+  .dau-top b { font-size: 26px; font-weight: 800; }
+
+  /* 할 일: 앞에 성격 꼬리표, 누르면 근거가 있는 탭으로 */
+  .ov-todo .attention { gap: 10px; padding: 11px 2px; align-items: flex-start; }
+  .tag { flex: 0 0 auto; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; margin-top: 1px; white-space: nowrap; }
+  .tag.bad { background: color-mix(in srgb, var(--error) 14%, transparent); color: var(--error); }
+  .tag.warn { background: color-mix(in srgb, var(--sunset) 18%, transparent); color: var(--ink); }
+  .tag.info { background: color-mix(in srgb, var(--tide) 20%, transparent); color: var(--deep-water); }
+  .ov-todo .attention b { font-weight: 600; }
+  .ov-todo .attention .muted { font-size: 12px; }
+
+  /* 버전 */
+  .ver-row { display: grid; grid-template-columns: 92px 1fr 42px; gap: 10px; align-items: center; font-size: 13px; margin: 8px 0; }
+  .ver-row .bar-track { height: 8px; }
+  .ver-row > :last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  .ov-features .lift-head, .ov-features .lift-row { grid-template-columns: 150px 1fr 48px; }
+  @media (max-width: 760px) { .ov-features .lift-head, .ov-features .lift-row { grid-template-columns: 104px 1fr 40px; } }
+  @media (max-width: 700px) {
+    /* 폰: 제목과 새로고침을 한 줄에, 기준 시각은 그 아래 */
+    #generated-at { order: 3; width: 100%; }
+    .mcell { min-width: 40px; padding: 6px 8px; }
+  }
+  .ov-matrix #eco-matrix { flex: 1; }
+  .ov-matrix table.matrix { height: 100%; }
+  .ov-matrix table.matrix { flex: 1; }
+  /* 기능 줄은 넓은 화면에서 두 단 — 한 단이면 막대가 1,000px을 넘게 늘어나 비교가 안 된다. */
+  @media (min-width: 1000px) {
+    .ov-features #eco-features { display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; }
+    .ov-features .lift-head { display: block; grid-column: 1 / -1; }
+    .ov-features .lift-head > span:last-child { display: none; }
+  }
+  /* 버전은 한 줄 막대 + 범례 — 카드 하나에 줄 넷을 세우면 키만 커진다. */
+  .ver-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: 13px; }
+  .ver-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 5px; margin-right: 6px; }

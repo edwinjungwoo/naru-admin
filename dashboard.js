@@ -42,6 +42,7 @@ const KOREAN_STEP_NAMES = {
   invitee_entry_chosen: "첫 화면 '코드 받았어요'", invitee_paste_card_shown: "붙여넣기 카드 봄",
   invitee_code_pasted: "코드 붙여넣음", invitee_switched_to_inviter: "받는 화면 → 내가 초대",
   widget_nudge_viewed: "위젯 안내 노출", widget_nudge_opened: "위젯 안내 열람", widget_nudge_dismissed: "위젯 안내 닫음",
+  drawing_widget_nudge_viewed: "낙서 위젯 안내 노출", drawing_widget_nudge_opened: "낙서 위젯 안내 열람", drawing_widget_nudge_dismissed: "낙서 위젯 안내 닫음",
   widget_nudge_partner_viewed: "위젯 안내 노출 · 상대가 올린 뒤",
   partner_invite_qr_shown: "초대 QR 보여 줌", invite_accept_failed_invalid: "초대 코드 틀림·만료",
   first_week_checklist_viewed: "첫 주 체크리스트 노출", first_week_checklist_item_tapped: "첫 주 체크리스트 항목 누름",
@@ -62,8 +63,10 @@ function show(section) {
 
 // 탭은 URL 해시가 원본이다 — 새로고침·뒤로가기에도 보던 탭이 유지된다.
 const TABS = ["summary", "couples", "usage", "trends", "revenue", "ops"];
+const TAB_TITLES = { summary: "개요", couples: "커플", usage: "기능 사용", trends: "성장", revenue: "매출", ops: "시스템" };
 function selectTab(name) {
   const tab = TABS.includes(name) ? name : "summary";
+  $("page-title").textContent = TAB_TITLES[tab];
   for (const t of TABS) {
     document.querySelector(`.tab[data-tab="${t}"]`).setAttribute("aria-selected", String(t === tab));
     document.getElementById(`panel-${t}`).hidden = t !== tab;
@@ -71,9 +74,24 @@ function selectTab(name) {
   if (location.hash !== `#${tab}`) history.replaceState(null, "", `#${tab}`);
 }
 document.querySelectorAll(".tab").forEach((b) => b.onclick = () => selectTab(b.dataset.tab));
+// 설명(.hint)이 있는 카드 제목에만 ⓘ를 단다 — 설명이 렌더 결과에 따라 생기고 없어져서 그린 뒤에 센다.
+function addHintToggles() {
+  for (const card of document.querySelectorAll(".ov .card")) {
+    const h3 = card.querySelector(":scope > h3");
+    if (!h3 || h3.querySelector(".info-toggle") || !card.querySelector(".hint")) continue;
+    h3.insertAdjacentHTML("beforeend", ` <button class="info-toggle" aria-label="설명 보기" aria-expanded="false">i</button>`);
+  }
+}
+// 카드의 ⓘ — 카드가 다시 그려져도 붙어 있게 위임으로 건다.
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button.info-toggle");
+  if (!b) return;
+  const open = b.closest(".card, .ov-hero").classList.toggle("hints-open");
+  b.setAttribute("aria-expanded", String(open));
+});
 window.addEventListener("hashchange", () => selectTab(location.hash.slice(1)));
 
-const SECTION_IDS = ["attention", "summary-tiles", "summary-spark",
+const SECTION_IDS = ["attention", "summary-tiles", "summary-spark", "ov-hero", "ov-members", "summary-versions",
   "couple-needs", "couple-widgets", "couple-table", "unpaired", "countries",
   "usage-home", "usage-calendar", "usage-notes", "usage-bucket", "usage-widgets", "usage-hours", "signups", "signups-country", "deletions", "dau", "feature-usage",
   "retention", "survival", "activation", "milestones", "funnel", "nudges",
@@ -241,6 +259,7 @@ async function load(options = {}) {
   renderSurvival(data.connection_survival_weekly);
   renderActivation(data.activation_weekly);
   renderFunnel($("paywall"), data.paywall_funnel);
+  addHintToggles();
   // 로그인 화면이 이 값을 보고 대시보드로 넘어간다 — 빠뜨리면 조용히 실패로 읽힌다.
   return true;
 }
@@ -523,6 +542,7 @@ function buildAttention(data) {
   return items.sort((a, b) => order[a.level] - order[b.level]);
 }
 
+const TODO_TAGS = { bad: "바로 확인", warn: "확인", info: "참고" };
 function renderAttention(data) {
   const items = buildAttention(data);
   // 운영 탭 배지는 운영 탭에서 풀 일만 센다 — 다른 탭 경고까지 세면 들어가도 못 찾는다.
@@ -530,11 +550,14 @@ function renderAttention(data) {
   const badge = $("ops-count");
   badge.hidden = !urgent;
   badge.textContent = urgent ? String(urgent) : "";
+  const count = $("todo-count");
+  count.hidden = !items.length;
+  count.textContent = String(items.length);
   $("attention").innerHTML = items.length
     ? items.map((i) => `<a class="attention ${i.level}" href="#${i.tab}">
-        <span class="dot ${i.level}"></span>
+        <span class="tag ${i.level}">${TODO_TAGS[i.level]}</span>
         <span><b>${i.title}</b><span class="muted">${i.detail}</span></span></a>`).join("")
-    : statusRow("<b>모두 정상</b> — 결제·데이터 수집·예약 작업·동기화에 이상이 없습니다", "", "ok");
+    : `<div class="empty">할 일이 없습니다. 결제·데이터 수집·예약 작업·동기화 모두 정상이에요.</div>`;
 }
 
 function renderOps(data) {
@@ -735,6 +758,7 @@ const NUDGE_GROUPS = [
   ["초대", ["partner_invite_sent", "partner_invite_share_completed", "partner_invite_share_cancelled", "accept_invite_sheet_opened"]],
   ["초대받은 쪽", ["invitee_entry_chosen", "invitee_paste_card_shown", "invitee_code_pasted", "invitee_switched_to_inviter"]],
   ["위젯 안내", ["widget_nudge_viewed", "widget_nudge_opened", "widget_nudge_dismissed"]],
+  ["낙서 위젯 안내", ["drawing_widget_nudge_viewed", "drawing_widget_nudge_opened", "drawing_widget_nudge_dismissed"]],
 ];
 function renderNudges(rows) {
   const el = $("nudges");
@@ -1377,22 +1401,9 @@ const kpiTile = (label, value, delta, lines) =>
 
 function renderSummary(data) {
   const W = weekWindows();
-  const sumIn = (rows, key, win) => rows.filter((r) => inWindow(r.day, win)).reduce((n, r) => n + Number(r[key]), 0);
   const sd = data.signups_daily ?? [], days = data.actives_daily ?? [];
   const detail = data.couple_detail, unpaired = data.unpaired_accounts;
   const tiles = [];
-
-  if (sd.length) {
-    const cur = sumIn(sd, "signups", W.cur), prev = sumIn(sd, "signups", W.prev);
-    const byCountry = {};
-    for (const r of data.signups_by_country_daily ?? []) {
-      if (inWindow(r.day, W.cur)) byCountry[r.country_code] = (byCountry[r.country_code] ?? 0) + Number(r.signups);
-    }
-    const top = Object.entries(byCountry).sort((a, b) => b[1] - a[1]).slice(0, 3)
-      .map(([cc, n]) => `${cc === "??" ? "국가 미상" : countryName(cc)} ${fmtInt(n)}`).join(" · ");
-    tiles.push(kpiTile("신규 가입", `${fmtInt(cur)}명`, change(cur, prev),
-      [top, `누적 계정 ${fmtInt(data.usage_totals?.accounts)}`]));
-  }
 
   // 연결의 92%가 가입 24시간 안에 일어난다(2026-10 실측). 그래서 오늘 가입자는 빼고, 어제까지 7일
   // 가입자 중 지금 연결돼 있는 비율을 본다. 온보딩이 잘 되는지를 가장 먼저 말해 주는 숫자다.
@@ -1403,9 +1414,9 @@ function renderSummary(data) {
       return { conn, wait, pct: conn + wait ? Math.round(100 * conn / (conn + wait)) : null };
     };
     const cur = rate(W.cur), prev = rate(W.prev);
-    tiles.push(kpiTile("파트너 연결률", cur.pct != null ? `${cur.pct}%` : "—",
+    tiles.push(kpiTile("파트너 연결률 <span class=\"muted\">7일 가입자</span>", cur.pct != null ? `${cur.pct}%` : "—",
       prev.pct != null ? change(cur.pct, prev.pct, { points: true }) : "",
-      [`연결 ${fmtInt(cur.conn)}명 · 미연결 ${fmtInt(cur.wait)}명`, "같은 기간 가입자 기준"]));
+      [`연결 ${fmtInt(cur.conn)}명 · 미연결 ${fmtInt(cur.wait)}명`]));
   }
 
   // 하루치는 요일 따라 출렁여서 7일 평균을 크게 두고, 어제·오늘은 옆에 작게.
@@ -1415,12 +1426,10 @@ function renderSummary(data) {
       return r.length ? r.reduce((n, d) => n + Number(d.dau), 0) / r.length : null;
     };
     const cur = avg(W.cur), prev = avg(W.prev);
-    const yesterday = days.find((d) => d.day === utcDaysAgo(1))?.dau;
-    const today = days.find((d) => d.day === utcToday())?.dau ?? 0;
-    tiles.push(kpiTile("일간 활성 사용자 <span class=\"muted\">(7일 평균)</span>",
+    tiles.push(kpiTile("하루 접속 <span class=\"muted\">7일 평균</span>",
       cur != null ? `${fmtInt(Math.round(cur))}명` : "—",
       change(cur, prev, { prevText: prev != null ? `${fmtInt(Math.round(prev))}명` : "—" }),
-      [`어제 ${fmtInt(yesterday ?? 0)} · 오늘 현재 ${fmtInt(today)}`, `주간 활성 사용자 ${fmtInt(data.actives_7d)}명`]));
+      [`주간 활성 ${fmtInt(data.actives_7d)}명`]));
   }
 
   // 커플 앱이 살아 있는지는 "두 사람이 같은 주에 들어왔나"다. 활동일은 오늘까지 14일치만 오므로
@@ -1434,10 +1443,10 @@ function renderSummary(data) {
     const curBoth = both(curPairs, curWin), prevBoth = both(prevPairs, prevWin);
     const one = curPairs.filter((c) => c.members.filter((m) => seen(m, curWin)).length === 1).length;
     const pct = (n, d) => d ? Math.round(100 * n / d) : null;
-    tiles.push(kpiTile("두 사람 모두 접속한 커플 <span class=\"muted\">(7일)</span>",
+    tiles.push(kpiTile("둘 다 접속한 커플 <span class=\"muted\">7일</span>",
       `${fmtInt(curBoth)}쌍 <small class="muted">/ ${fmtInt(curPairs.length)}${curPairs.length ? ` · ${pct(curBoth, curPairs.length)}%` : ""}</small>`,
       change(pct(curBoth, curPairs.length), pct(prevBoth, prevPairs.length), { points: true }),
-      [`한 명만 ${fmtInt(one)}쌍 · 둘 다 미접속 ${fmtInt(curPairs.length - curBoth - one)}쌍`]));
+      [`한 명만 ${fmtInt(one)}쌍`]));
   }
 
   // 결제 흐름은 매출 탭이 맡고, 여기는 "지금 돈을 내는 커플"과 곧 결정할 커플만.
@@ -1460,43 +1469,120 @@ function renderSummary(data) {
       (paidSoon ? ` · 구독 만료 ${fmtInt(paidSoon)}쌍` : "");
     // 금액이 붙은 거래가 있을 때만 매출이 첫 숫자다. 처리방침 시행(11/10) 전에는 금액을 남기지 않아(0151) ₩0이 된다.
     if (rev?.priced) {
-      tiles.push(kpiTile("매출 <span class=\"muted\">(최근 30일 결제액)</span>", fmtKRW(rev.last30),
+      tiles.push(kpiTile("매출 <span class=\"muted\">30일</span>", fmtKRW(rev.last30),
         change(rev.last30, rev.prev30, { prevText: fmtKRW(rev.prev30), prevLabel: "직전 30일", enough: rev.prev30N >= 5 }),
-        [`MRR ${fmtKRW(rev.mrr)} · 누적 ${fmtKRW(rev.total)}`,
-         `유료 커플 ${fmtInt(conv.paid)}쌍` + (conv.pct != null ? ` · 전환율 ${conv.pct}% (${fmtInt(conv.paid)}/${fmtInt(conv.base)})` : ""),
-         decisions]));
+        [`유료 커플 ${fmtInt(conv.paid)}쌍` + (conv.pct != null ? ` · 전환율 ${conv.pct}%` : "") + ` · MRR ${fmtKRW(rev.mrr)}`]));
     } else tiles.push(kpiTile("유료 커플", `${fmtInt(conv.paid)}쌍`,
       conv.pct != null ? `<span class="muted">유료 전환율 ${conv.pct}% (${fmtInt(conv.paid)}/${fmtInt(conv.base)}쌍)</span>` : "",
-      [decisions,
-       pay ? `최근 30일 결제 ${fmtInt(pay.purchase_succeeded)}건 · 페이월 조회 ${fmtInt(pay.paywall_viewed)}명` : ""]));
-  }
-
-  // 탈퇴는 대부분 가입 직후다 — 서비스 불만보다 온보딩 신호로 읽는다.
-  if (sd.length) {
-    const cur = sumIn(sd, "deletions", W.cur), prev = sumIn(sd, "deletions", W.prev);
-    const signups = sumIn(sd, "signups", W.cur);
-    const del = data.deletions_recent ?? [];
-    const quick = del.filter((d) => Number(d.hours_alive) <= 1).length;
-    tiles.push(kpiTile("탈퇴", `${fmtInt(cur)}명`, change(cur, prev, { upIsGood: false }),
-      [`같은 기간 가입 대비 ${signups ? Math.round(100 * cur / signups) : 0}%`,
-       del.length ? `30일 탈퇴 중 가입 1시간 이내 ${Math.round(100 * quick / del.length)}%` : ""]));
+      [pay ? `최근 30일 결제 ${fmtInt(pay.purchase_succeeded)}건 · 페이월 조회 ${fmtInt(pay.paywall_viewed)}명` : ""]));
+    renderMembersCard(s, decisions);
   }
 
   $("summary-tiles").innerHTML = tiles.length ? tiles.join("") : `<div class="empty">데이터가 없습니다</div>`;
+  renderHero(data);
   renderSummaryVersions(data.app_versions_live);
   renderPromotions(data.promotion_outcomes);
   renderSparkline(days.slice(-30));
 }
 
+// ── 개요 큰 카드: 신규 가입 ────────────────────────────────────────────────
+// 예전 첫 칸은 '어제까지 다 찬 7일'만 봐서, 12/8 하루 78명이 몰린 밤에 "▼62%"를 띄웠다(UTC로 아직 12/8이라
+// 그날이 통째로 빠졌다). 그래서 기본 창에 오늘을 넣고, 막대로 날마다를 같이 보여 몰린 날이 숨지 않게 한다.
+const HERO_PERIODS = [["today", "오늘"], ["7d", "7일"], ["30d", "30일"]];
+let heroPeriod = "7d";
+const shortDay = (d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+function heroWindows(p) {
+  if (p === "today") return { cur: [utcToday(), utcToday()], prev: [utcDaysAgo(1), utcDaysAgo(1)], label: "어제" };
+  const n = p === "30d" ? 30 : 7;
+  return { cur: [utcDaysAgo(n - 1), utcToday()], prev: [utcDaysAgo(2 * n - 1), utcDaysAgo(n)], label: `직전 ${n}일` };
+}
+function renderHero(data) {
+  const el = $("ov-hero");
+  const sd = data.signups_daily ?? [];
+  if (!sd.length) { el.innerHTML = `<div class="empty">가입 데이터가 없습니다</div>`; return; }
+  const W = heroWindows(heroPeriod);
+  const sum = (k, win) => sd.filter((r) => inWindow(r.day, win)).reduce((n, r) => n + Number(r[k]), 0);
+  const cur = sum("signups", W.cur), prev = sum("signups", W.prev);
+  // 오늘은 아직 차는 중이라 어제 하루와 견주면 늘 '감소'다 — 칩 없이 어제 값만 적는다.
+  const delta = heroPeriod === "today"
+    ? `<span class="muted">어제 ${fmtInt(prev)}명 · 오늘은 아직 진행 중</span>`
+    : change(cur, prev, { prevLabel: W.label });
+
+  const cdays = data.signups_by_country_daily ?? [];
+  const byCountry = {};
+  for (const r of cdays) if (inWindow(r.day, W.cur)) byCountry[r.country_code] = (byCountry[r.country_code] ?? 0) + Number(r.signups);
+  const top = Object.entries(byCountry).sort((a, b) => b[1] - a[1]).slice(0, 4)
+    .map(([cc, n]) => `<span>${cc === "??" ? "국가 미상" : esc(countryName(cc))}<b>${fmtInt(n)}</b></span>`).join("");
+  const countryFrom = cdays.length ? cdays.map((r) => r.day).sort()[0] : null;
+  const countryNote = countryFrom && countryFrom > W.cur[0] ? `<span class="muted">국가는 ${shortDay(countryFrom)}부터</span>` : "";
+
+  // 지금도 연결돼 있는 커플 중 이 기간에 연결한 쌍 — 헤어진 쌍은 couple_detail에 없다.
+  const conn = (data.couple_detail ?? []).filter((c) => c.connected_at && inWindow(isoDay(c.connected_at), W.cur)).length;
+  const span = heroPeriod === "30d" ? 30 : 14;
+  const days = Array.from({ length: span }, (_, i) => utcDaysAgo(span - 1 - i));
+  const byDay = Object.fromEntries(sd.map((r) => [r.day, Number(r.signups)]));
+  const max = Math.max(1, ...days.map((d) => byDay[d] ?? 0));
+  const peakDay = days.reduce((a, d) => (byDay[d] ?? 0) > (byDay[a] ?? 0) ? d : a, days[0]);
+  const today = utcToday();
+  const bars = days.map((d) => {
+    const v = byDay[d] ?? 0;
+    const cls = [inWindow(d, W.cur) ? "in" : "", d === today ? "partial" : ""].join(" ").trim();
+    return `<i class="${cls}" style="height:${(100 * v / max).toFixed(1)}%" title="${shortDay(d)} ${fmtInt(v)}명${d === today ? " (진행 중)" : ""}"></i>`;
+  }).join("");
+
+  el.innerHTML = `
+    <div class="hero-head">
+      <h3>신규 가입 <button class="info-toggle" aria-label="설명 보기">i</button></h3>
+      <div class="seg" role="group" aria-label="기간">${HERO_PERIODS.map(([k, label]) =>
+        `<button data-period="${k}" aria-pressed="${k === heroPeriod}">${label}</button>`).join("")}</div>
+    </div>
+    <div class="hero-num">${fmtInt(cur)}<small>명</small></div>
+    <div class="hero-delta">${delta}</div>
+    ${top ? `<div class="hero-countries">${top}${countryNote}</div>` : ""}
+    <div class="hbars" role="img" aria-label="최근 ${span}일 날짜별 가입, 가장 많은 날 ${shortDay(peakDay)} ${fmtInt(byDay[peakDay] ?? 0)}명">${bars}</div>
+    <div class="hbars-axis muted"><span>${shortDay(days[0])}</span><span>최고 ${shortDay(peakDay)} ${fmtInt(byDay[peakDay] ?? 0)}명</span><span>오늘</span></div>
+    <div class="hero-foot">
+      <div><span class="muted">연결한 커플</span><b>${fmtInt(conn)}쌍</b></div>
+      <div><span class="muted">탈퇴</span><b>${fmtInt(sum("deletions", W.cur))}명</b></div>
+      <div><span class="muted">누적 계정</span><b>${fmtInt(data.usage_totals?.accounts)}</b></div>
+    </div>
+    <div class="hint muted">날짜는 UTC 기준입니다(한국 오전 9시에 하루가 바뀝니다). 7일·30일은 오늘을 넣은 기간이고, 빗금 막대인 오늘은 아직 차는 중입니다.
+      연결한 커플은 이 기간에 연결해 지금도 연결된 쌍입니다. 심사용 데모·팀 계정은 뺐습니다.</div>`;
+  el.querySelectorAll("[data-period]").forEach((b) => b.onclick = () => { heroPeriod = b.dataset.period; renderHero(data); });
+}
+
+// 멤버십 분포 — 지금 커플이 어느 칸에 얼마나 있나, 그리고 곧 결정할 커플.
+const MEMBER_SLICES = [
+  ["trial_active", "체험 중", "var(--tide)"], ["promo_trial", "재체험 중", "color-mix(in srgb, var(--tide) 50%, transparent)"],
+  ["subscribed", "구독 중", "var(--deep-water)"], ["lifetime", "평생 이용권", "var(--sunset)"],
+  ["trial_over", "체험 종료", "color-mix(in srgb, var(--secondary-ink) 35%, transparent)"],
+];
+function renderMembersCard(summary, decisions) {
+  const el = $("ov-members");
+  const rows = MEMBER_SLICES.map(([k, label, color]) => ({ k, label, color, n: Number(summary[k] ?? 0) })).filter((r) => r.n);
+  const total = rows.reduce((n, r) => n + r.n, 0);
+  if (!total) { el.innerHTML = `<div class="empty">연결된 커플이 없습니다</div>`; return; }
+  el.innerHTML = `<div class="stack" role="img" aria-label="${rows.map((r) => `${r.label} ${r.n}쌍`).join(", ")}">${rows.map((r) =>
+      `<i style="width:${(100 * r.n / total).toFixed(1)}%;background:${r.color}"></i>`).join("")}</div>
+    <div class="legend-rows">${rows.map((r) => `<div class="status-row"><span><i style="background:${r.color}"></i>${r.label}</span><b>${fmtInt(r.n)}쌍</b></div>`).join("")}</div>
+    <div class="decide">${decisions}</div>
+    <div class="hint muted">평생 이용권에는 베타 선물이 들어 있습니다. 아래 줄은 7일 안에 체험·구독이 끝나는 커플과 전환 후보입니다.</div>`;
+}
+
 // 고친 버그가 사람들에게 닿았는지는 시스템 탭 바닥에 있었다. 출시 직후엔 이 줄이 가장 먼저 궁금하다.
 function renderSummaryVersions(live) {
   const el = $("summary-versions");
-  if (!live?.length) { el.innerHTML = ""; return; }
+  if (!live?.length) { el.innerHTML = `<div class="empty">버전 기록이 없습니다</div>`; return; }
   const sorted = [...live].sort((a, b) => (b.app_version ?? "").localeCompare(a.app_version ?? "", undefined, { numeric: true }));
   const total = sorted.reduce((n, v) => n + Number(v.users), 0);
-  el.innerHTML = `<span class="muted">현재 사용 버전</span> ` + sorted.map((v, i) =>
-    `<span class="${i === 0 ? "" : "muted"}">${esc(v.app_version ?? "1.0.6 이하")} <b>${total ? Math.round(100 * v.users / total) : 0}%</b></span>`).join(" · ") +
-    ` <span class="muted">(최근 14일 실행 · 알림 허용 ${fmtInt(total)}명 · <a href="#ops">시스템 탭</a>)</span>`;
+  // 최신 버전이 가장 진하고, 옛 버전일수록 옅다 — 업데이트가 퍼지는 정도가 막대 한 줄로 읽힌다.
+  const color = (i) => i === 0 ? "var(--deep-water)" : `color-mix(in srgb, var(--tide) ${Math.max(20, 70 - i * 18)}%, transparent)`;
+  const pct = (v) => total ? 100 * v.users / total : 0;
+  el.innerHTML = `<div class="stack">${sorted.map((v, i) =>
+      `<i style="width:${pct(v).toFixed(1)}%;background:${color(i)}" title="${esc(v.app_version ?? "1.0.6 이하")} ${Math.round(pct(v))}%"></i>`).join("")}</div>
+    <div class="ver-legend">${sorted.map((v, i) =>
+      `<span><i style="background:${color(i)}"></i>${esc(v.app_version ?? "1.0.6 이하")} <b>${Math.round(pct(v))}%</b></span>`).join("")}</div>
+    <div class="hint muted">최근 14일 앱을 실행한, 알림을 허용한 ${fmtInt(total)}명 기준입니다. 자세한 분포는 <a href="#ops">시스템 탭</a>에 있습니다.</div>`;
 }
 
 // 재체험 같은 행사를 열면 결과가 개요에 바로 보여야 한다 — 손으로 쿼리하던 것(0147).
@@ -1506,6 +1592,8 @@ function renderPromotions(rows) {
   $("promotions-wrap").hidden = !all.length;
   if (!all.length) return;
   const isRecent = (p) => Date.now() - new Date(p.ends_at).getTime() < 14 * DAY_MS;
+  // 끝난 행사만 남았으면 개요 맨 아래로 — 위쪽 한 줄을 접힌 목록 하나가 차지하지 않게.
+  $("promotions-wrap").classList.toggle("past-only", !all.some(isRecent));
   const md = (iso) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()} ${d.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false })}`; };
   const pct = (n, d) => d ? ` <span class="muted">${Math.round(100 * n / d)}%</span>` : "";
   const block = (p) => {
@@ -1525,27 +1613,21 @@ function renderPromotions(rows) {
     `<div class="muted hint">받은 시각 이후 기준입니다. 돌아온 커플: 한 명 이상 앱을 연 커플. 결제: 앱이 보고한 결제 성공, 애플이 확인한 스토어 거래, 평생 이용권 기록 중 하나.</div>`;
 }
 
-// 요약용 축약 차트 — 축·툴팁 없이 모양만. 자세한 건 추세 탭이 담당한다.
+// 개요용 막대 — 축 없이 모양과 마지막 값만. 자세한 건 성장 탭이 맡는다.
 function renderSparkline(rows) {
-  if (!rows.length) { $("summary-spark").innerHTML = `<div class="empty">데이터가 없습니다</div>`; return; }
-  const w = 640, h = 80, max = Math.max(...rows.map((r) => r.dau), 1);
-  const x = (i) => i * w / Math.max(rows.length - 1, 1);
-  const y = (v) => h - 6 - v * (h - 12) / max;
+  const el = $("summary-spark");
+  if (!rows.length) { el.innerHTML = `<div class="empty">데이터가 없습니다</div>`; return; }
   const partial = isPartialDay(rows);
-  const solid = partial ? rows.slice(0, -1) : rows;
-  const path = solid.map((r, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(r.dau).toFixed(1)}`).join(" ");
-  const n = rows.length, last = rows[n - 1];
-  const tail = partial
-    ? `<path d="M${x(n - 2).toFixed(1)},${y(rows[n - 2].dau).toFixed(1)} L${x(n - 1).toFixed(1)},${y(last.dau).toFixed(1)}"
-             fill="none" stroke="var(--sunset)" stroke-width="2" stroke-dasharray="3 4" opacity="0.7"/>` : "";
-  $("summary-spark").innerHTML =
-    `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;display:block" role="img"
-          aria-label="최근 30일 DAU, 마지막 값 ${last.dau}명${partial ? "(오늘, 진행 중)" : ""}">
-       <path d="${path}" fill="none" stroke="var(--sunset)" stroke-width="2" stroke-linejoin="round"/>
-       ${tail}
-       <circle cx="${x(n - 1).toFixed(1)}" cy="${y(last.dau).toFixed(1)}" r="3.5"
-               fill="${partial ? "var(--surface)" : "var(--sunset)"}" stroke="var(--sunset)" stroke-width="1.5"/>
-     </svg>`;
+  const max = Math.max(...rows.map((r) => r.dau), 1);
+  const done = partial ? rows[rows.length - 2] : rows[rows.length - 1];
+  const bars = rows.map((r, i) => {
+    const cls = i === rows.length - 1 ? (partial ? "partial" : "last") : (partial && i === rows.length - 2 ? "last" : "");
+    return `<i class="${cls}" style="height:${(100 * r.dau / max).toFixed(1)}%" title="${shortDay(r.day)} ${fmtInt(r.dau)}명"></i>`;
+  }).join("");
+  el.innerHTML = `<div class="dau-top"><b>${fmtInt(done?.dau)}명</b><span class="muted">${shortDay(done.day)}${partial ? ` · 오늘 지금까지 ${fmtInt(rows[rows.length - 1].dau)}명` : ""}</span></div>
+    <div class="vbars" role="img" aria-label="최근 ${rows.length}일 일간 활성 사용자">${bars}</div>
+    <div class="vbars-axis muted"><span>${shortDay(rows[0].day)}</span><span>오늘</span></div>
+    <div class="hint muted">하루(UTC)에 한 번 이상 앱을 연 사람 수입니다. 빗금 막대는 아직 차는 중인 오늘입니다.</div>`;
 }
 
 function renderDau(rows) {
@@ -1852,17 +1934,16 @@ function renderJourneyFunnel(data) {
   const total = cohort.length;
   // 헤어지면 couples 행이 지워져 여정에서 사라진다(탈퇴로 지워진 쌍은 셀 수도 없다) — 숨기지 않고 따로 적는다.
   const left = data.journey_left_couples == null ? null : Number(data.journey_left_couples);
-  el.innerHTML = `<div class="journey-funnel">${rows.map((r) => `
-      <div class="jf-stage">
-        <button class="jf-bar" data-stage="${r.key}" aria-label="${r.label} ${fmtInt(r.n)}쌍 ${Math.round(100 * r.n / total)}% — 도달한 커플 보기" title="${r.label}에 도달한 커플 보기">
-          <span class="jf-fill" style="height:${(100 * r.n / total).toFixed(1)}%"></span>
-          <span class="jf-num">${fmtInt(r.n)}<small>${Math.round(100 * r.n / total)}%</small></span>
-        </button>
-        <div class="jf-label"><b>${r.label}</b>
-          ${r.lagMed != null && !r.first ? `<span class="muted">연결 후 중앙값 ${fmtLag(r.lagMed)}</span>` : ""}
-          ${!r.first && r.stuck.length ? `<button class="link" data-stuck="${r.key}">여기서 멈춤 ${fmtInt(r.stuck.length)}쌍 →</button>` : ""}</div>
-      </div>`).join("")}</div>
-    <div class="muted hint">출시(9/15) 이후 연결해 8일 넘게 지난, 지금 연결된 커플 ${fmtInt(total)}쌍 기준${left ? ` — 같은 기간에 연결했다가 헤어진 ${fmtInt(left)}쌍은 빠져 있어 비율이 실제보다 높습니다` : ""}. 막대는 그 단계에 한 번이라도 도달한 커플, '여기서 멈춤'은 바로 앞 단계까지 모두 거쳤지만 이 단계에 못 온 커플입니다. 첫 기록: 직접 만든 일정·쪽지·낙서·버킷 중 하나.</div>`;
+  el.innerHTML = `<div class="stages">${rows.map((r) => `
+      <button class="stage" data-stage="${r.key}" aria-label="${r.label} ${fmtInt(r.n)}쌍 ${Math.round(100 * r.n / total)}% — 도달한 커플 보기">
+        <span class="sl">${r.label}</span>
+        <span class="sn">${fmtInt(r.n)}</span>
+        <span class="sbar"><i style="width:${(100 * r.n / total).toFixed(1)}%"></i></span>
+        <span class="sp">${r.first ? "8일 지난 커플" : `${Math.round(100 * r.n / total)}%${r.lagMed != null ? ` · 중앙값 ${fmtLag(r.lagMed)}` : ""}`}</span>
+      </button>`).join("")}</div>
+    <div class="stuck-row">${rows.filter((r) => !r.first && r.stuck.length).map((r) =>
+      `<button data-stuck="${r.key}">${r.label} 전에 멈춤 <b>${fmtInt(r.stuck.length)}쌍</b></button>`).join("")}</div>
+    <div class="muted hint">출시(9/15) 이후 연결해 8일 넘게 지난, 지금 연결된 커플 ${fmtInt(total)}쌍 기준${left ? ` — 같은 기간에 연결했다가 헤어진 ${fmtInt(left)}쌍은 빠져 있어 비율이 실제보다 높습니다` : ""}. 숫자는 그 단계에 한 번이라도 도달한 커플, '멈춤'은 바로 앞 단계까지 모두 거쳤지만 이 단계에 못 온 커플입니다. 중앙값은 연결부터 그 단계까지 걸린 시간. 첫 기록: 직접 만든 일정·쪽지·낙서·버킷 중 하나. 숫자를 누르면 그 커플들을 커플 탭에서 봅니다.</div>`;
   el.querySelectorAll("[data-stage]").forEach((b) => b.onclick = () => {
     const r = rows.find((x) => x.key === b.dataset.stage);
     drillCouples(`여정: ${r.label} 도달`, r.ids);
