@@ -67,6 +67,7 @@ const TAB_TITLES = { summary: "개요", couples: "커플", usage: "기능 사용
 function selectTab(name) {
   const tab = TABS.includes(name) ? name : "summary";
   $("page-title").textContent = TAB_TITLES[tab];
+  if (tab !== "couples" && openCouple) { openCouple = null; renderCoupleDrawer(); }
   for (const t of TABS) {
     document.querySelector(`.tab[data-tab="${t}"]`).setAttribute("aria-selected", String(t === tab));
     document.getElementById(`panel-${t}`).hidden = t !== tab;
@@ -185,6 +186,7 @@ $("signout").onclick = () => {
   sessionStorage.removeItem(PASSWORD_KEY);
   lastData = null;
   ecoFilter = null; needFilter = null; openCouple = null;
+  renderCoupleDrawer();
   show("login");
 };
 $("reload").onclick = () => load();
@@ -750,7 +752,7 @@ function renderCountries(rows) {
       <span class="muted">${fmtInt(r.users)} · 연결 ${Math.round(100 * r.paired_users / Math.max(r.users, 1))}%</span></div>`;
   const top = rows.slice(0, 10), rest = rows.slice(10);
   el.innerHTML = top.map(row).join("") +
-    (rest.length ? `<details class="unpaired"><summary>나머지 ${rest.length}개국</summary>${rest.map(row).join("")}</details>` : "") +
+    (rest.length ? `<details class="unpaired"><summary>나머지 ${rest.length}개국</summary><div class="more-rows">${rest.map(row).join("")}</div></details>` : "") +
     `<div class="legend"><span><i style="background:var(--tide)"></i>연결</span><span><i style="background:color-mix(in srgb, var(--tide) 35%, transparent)"></i>미연결</span></div>`;
 }
 
@@ -986,8 +988,8 @@ function renderCouples(data) {
   const widgetCell = (r) => {
     if (!r.widgetUsers) return `<span class="muted">—</span>`;
     const title = r.members.map((m) => `${m.nickname}: ${m.widgetsOn.map((k) => WIDGET_NAMES[k] ?? k).join(", ") || "없음"}`).join(" / ");
-    return `<span class="widget-cell" title="${esc(title)}">${r.members.map((m) => m.widgetsOn.length
-      ? `<span class="wchip">${m.widgetsOn.map(widgetName).join("·")}</span>` : `<span class="muted">없음</span>`).join(" ")}</span>`;
+    // 이름까지 칸에 늘어놓으면 표가 카드 밖으로 밀려 '필요한 조치'가 잘린다 — 개수만, 이름은 툴팁과 상세에.
+    return `<span title="${esc(title)}">${r.members.map((m) => fmtInt(m.widgetsOn.length)).join(" · ")}</span>`;
   };
   // 개요에서 넘어오면 표로 바로 내려온다 — 위 칩까지 올라가지 않아도 무엇을 보고 있는지 알게.
   const needLabel = needFilter ? NEED_RULES.find((r) => r[0] === needFilter)[2] : "";
@@ -1014,7 +1016,7 @@ function renderCouples(data) {
         <td>${activeCell(r)}</td><td>${widgetCell(r)}</td>
         <td>${fmtInt(r.events_14d)}</td><td>${fmtInt(r.notes_14d)}</td><td>${fmtInt(r.ideas_14d)}</td><td>${momentCell(r)}</td>
         <td class="needs">${needs.map((n) => `<span class="need ${n.level}">${n.label}</span>`).join("")}${more > 0 ? `<span class="muted">+${more}</span>` : ""}</td></tr>
-        ${openCouple === r.couple_id ? `<tr class="couple-detail"><td colspan="13">${coupleDetailHtml(r)}</td></tr>` : ""}`;
+`;
     }).join("")}</tbody></table>` : `<div class="empty">해당 커플이 없습니다.</div>`);
   $("couple-table").querySelectorAll("[data-clear-all]").forEach((b) => b.onclick = () => { ecoFilter = null; needFilter = null; renderCouples(lastData); });
 
@@ -1031,10 +1033,12 @@ function renderCouples(data) {
     th.onkeydown = onKey(() => triggerSort(th));
   });
   $("couple-table").querySelectorAll("tr.couple-row").forEach((tr) => {
-    const toggle = () => { openCouple = openCouple === tr.dataset.id ? null : tr.dataset.id; renderCouples(lastData); };
-    tr.onclick = toggle;
-    tr.onkeydown = onKey(toggle);
+    const open = () => openCoupleDrawer(openCouple === tr.dataset.id ? null : tr.dataset.id);
+    tr.onclick = open;
+    tr.onkeydown = onKey(open);
   });
+  drawerList = sorted; drawerAll = rows;
+  renderCoupleDrawer();
   renderCoupleWidgets(rows);
   renderUnpaired(data);
 }
@@ -1119,7 +1123,59 @@ function subscriptionRow(r) {
     `${s.environment && s.environment !== "Production" ? ` <span class="muted">(샌드박스)</span>` : ""}`);
 }
 
-function coupleDetailHtml(r) {
+// ── 커플 상세: 표 안에 펼치면 표 스크롤 상자에 갇히고 카드 폭을 넘는다 — 오른쪽 패널로 꺼낸다. ──
+let drawerList = [], drawerAll = [], drawerReturnId = null;
+function openCoupleDrawer(id) {
+  if (id) drawerReturnId = id;
+  openCouple = id;
+  document.querySelectorAll("#couple-table tr.couple-row").forEach((tr) => tr.classList.toggle("open", tr.dataset.id === id));
+  renderCoupleDrawer({ opening: true });
+}
+function closeCoupleDrawer() {
+  const back = drawerReturnId;
+  openCouple = null; drawerReturnId = null;
+  document.querySelectorAll("#couple-table tr.couple-row.open").forEach((tr) => tr.classList.remove("open"));
+  renderCoupleDrawer();
+  document.querySelector(`#couple-table tr.couple-row[data-id="${back}"]`)?.focus({ preventScroll: true });
+}
+function renderCoupleDrawer({ opening = false } = {}) {
+  const el = $("couple-drawer"), veil = $("drawer-backdrop");
+  const r = openCouple && (drawerList.find((x) => x.couple_id === openCouple) ?? drawerAll.find((x) => x.couple_id === openCouple));
+  const wasOpen = !el.hidden;
+  el.hidden = veil.hidden = !r;
+  document.documentElement.classList.toggle("drawer-open", !!r);
+  if (!r) { el.innerHTML = ""; return; }
+  const idx = drawerList.findIndex((x) => x.couple_id === r.couple_id);
+  el.innerHTML = coupleDetailHtml(r, idx, drawerList.length);
+  el.scrollTop = 0;
+  if (opening && !wasOpen) { el.classList.remove("enter"); void el.offsetWidth; el.classList.add("enter"); el.focus({ preventScroll: true }); }
+  el.querySelector("[data-close]").onclick = closeCoupleDrawer;
+  el.querySelectorAll("[data-nav]").forEach((b) => b.onclick = () => stepCoupleDrawer(Number(b.dataset.nav)));
+}
+function stepCoupleDrawer(d) {
+  const idx = drawerList.findIndex((x) => x.couple_id === openCouple);
+  const next = drawerList[idx + d];
+  if (!next) return;
+  openCoupleDrawer(next.couple_id);
+  // scrollIntoView는 뒤의 페이지까지 굴린다 — 표 상자 안에서만 따라가게 직접 맞춘다.
+  const box = $("couple-table"), tr = box.querySelector(`tr.couple-row[data-id="${next.couple_id}"]`);
+  if (tr) {
+    const head = box.querySelector("thead")?.offsetHeight ?? 0;
+    const top = tr.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+    if (top - head < box.scrollTop) box.scrollTop = top - head;
+    else if (top + tr.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = top + tr.offsetHeight - box.clientHeight;
+  }
+}
+document.addEventListener("keydown", (e) => {
+  if (!openCouple || $("couple-drawer").hidden) return;
+  if (e.key === "Escape") { e.preventDefault(); closeCoupleDrawer(); return; }
+  if (e.target instanceof Element && e.target.closest("input, textarea, select")) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowRight") { e.preventDefault(); stepCoupleDrawer(1); }
+  else if (e.key === "ArrowUp" || e.key === "ArrowLeft") { e.preventDefault(); stepCoupleDrawer(-1); }
+});
+document.addEventListener("click", (e) => { if (e.target.id === "drawer-backdrop") closeCoupleDrawer(); });
+
+function coupleDetailHtml(r, idx, total) {
   const today = new Date();
   // 14칸 출석표. 하트비트가 UTC 날짜라 칸도 UTC로 센다.
   const strip = (days) => {
@@ -1127,51 +1183,73 @@ function coupleDetailHtml(r) {
     return `<span class="strip" aria-label="14일 중 ${days.length}일 접속">${Array.from({ length: 14 }, (_, i) => {
       const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - 13 + i)).toISOString().slice(0, 10);
       return `<i class="${set.has(d) ? "on" : ""}" title="${d}"></i>`;
-    }).join("")}</span> <span class="muted">${days.length}/14일</span>`;
+    }).join("")}</span>`;
   };
   const yes = (v, on, off) => v ? `<span class="ok-text">${on}</span>` : `<span class="bad-text">${off}</span>`;
   const member = (m) => `<div class="member">
     <div class="member-head"><b>${esc(m.nickname)}</b>
       <span class="muted">${esc(m.city ?? "")}${m.country_code ? ` · ${countryName(m.country_code)}` : ""} · 지금 ${localNow(m.utc_offset_min)}</span></div>
+    <div class="member-days">${strip(m.active_days_14)}<span><b>${m.active_days_14.length}</b><span class="muted">/14일${m.active_days_30 != null ? ` · 30일 ${fmtInt(m.active_days_30)}일` : ""}</span></span></div>
     ${statusRow("마지막 접속", `<span title="${m.last_active_at ?? ""}">${fmtWhen(m.last_active_at)}</span>`)}
     ${statusRow("최근 생성 활동", `<span title="${m.last_action_at ?? ""}">${fmtWhen(m.last_action_at)}</span>`)}
-    ${statusRow("접속 (14일)", strip(m.active_days_14) + (m.active_days_30 != null ? ` <span class="muted">· 30일 ${fmtInt(m.active_days_30)}일</span>` : ""))}
-    ${statusRow("생성 (14일)", `일정 ${fmtInt(m.events_14d)} · 쪽지 ${fmtInt(m.notes_14d)}${m.drawings_14d != null ? ` <span class="muted">(낙서 ${fmtInt(m.drawings_14d)})</span>` : ""} · 답장 ${fmtInt(m.replies_14d)} · 버킷 ${fmtInt(m.ideas_14d)}`)}
-    ${m.moment ? statusRow("모먼트", `${fmtInt(m.moment.uploads)}회 업로드 · 최근 <span title="${m.moment.captured_at}">${fmtWhen(m.moment.captured_at)}</span>`) : ""}
+    ${statusRow("만든 것 (14일)", `일정 ${fmtInt(m.events_14d)} · 쪽지 ${fmtInt(m.notes_14d)}${m.drawings_14d ? ` (낙서 ${fmtInt(m.drawings_14d)})` : ""} · 답장 ${fmtInt(m.replies_14d)} · 버킷 ${fmtInt(m.ideas_14d)}`)}
+    ${m.moment ? statusRow("모먼트", `${fmtInt(m.moment.uploads)}회 · 최근 <span title="${m.moment.captured_at}">${fmtWhen(m.moment.captured_at)}</span>`) : ""}
     ${statusRow("알림", yes(m.push, "수신 가능", "토큰 없음"))}
-    ${statusRow("캘린더 연동", [m.apple_calendar && "Apple", m.google_calendar && "Google"].filter(Boolean).join(" · ") || `<span class="muted">없음</span>`)}
-    ${m.widget_detail ? widgetRowsHtml(m) : statusRow("위젯", m.widgets.length ? m.widgets.map(widgetName).join(" · ") : `<span class="muted">없음</span>`)}
+    ${statusRow("캘린더 연동", [m.apple_calendar && "Apple", m.google_calendar && "Google"].filter(Boolean).join(" · ") || "없음")}
+    ${m.widget_detail ? widgetRowsHtml(m) : statusRow("위젯", m.widgets.length ? m.widgets.map(widgetName).join(" · ") : "없음")}
     ${statusRow("가입 · 앱 버전", `${fmtDate(m.joined_at)} · ${appVersionHtml(m)}`)}
   </div>`;
   const cal = r.calendar, notes = r.notes, bucket = r.bucket;
   const pct = (a, b) => Number(b) ? `${Math.round(100 * Number(a) / Number(b))}%` : "—";
-  return `<div class="detail">
-    ${journeyHtml(r)}
-    ${r.needs.length ? `<div class="need-list">${r.needs.map((n) =>
-      `<div><span class="need ${n.level}">${n.label}</span> <span class="muted">${n.why}</span></div>`).join("")}</div>` : ""}
-    <div class="members">${r.members.map(member).join("")}</div>
-    <div class="tab-cards">
-      <div><b>캘린더</b>
-        ${statusRow("직접 만든 일정", `${fmtInt(cal.events_total)} <span class="muted">(14일 ${fmtInt(cal.events_14d)})</span>`)}
-        ${statusRow("공유 · 반복 · 분류(이모지) 비율", `${pct(cal.shared, cal.events_total)} · ${pct(cal.series, cal.events_total)} · ${pct(cal.categorized, cal.events_total)}`)}
-        ${statusRow("연동 일정", `Apple ${fmtInt(r.synced.apple_events)} · Google ${fmtInt(r.synced.google_events)}`)}
-        ${statusRow("최근 생성", fmtWhen(cal.last_at))}</div>
-      <div><b>쪽지</b>
-        ${statusRow("쪽지", `${fmtInt(notes.notes_total)} <span class="muted">(14일 ${fmtInt(notes.notes_14d)})</span>`)}
-        ${statusRow("손그림 · 답장 비율", `${pct(notes.drawings, notes.notes_total)} · ${pct(notes.replied, notes.notes_total)}`)}
-        ${statusRow("최근 생성", fmtWhen(notes.last_at))}</div>
-      <div><b>버킷</b>
-        ${statusRow("버킷", `${fmtInt(bucket.ideas_total)} <span class="muted">(14일 ${fmtInt(bucket.ideas_14d)})</span>`)}
-        ${statusRow("링크 · 사진 · 태그 비율", `${pct(bucket.with_link, bucket.ideas_total)} · ${pct(bucket.with_image, bucket.ideas_total)} · ${pct(bucket.tagged, bucket.ideas_total)}`)}
-        ${statusRow("최근 생성", fmtWhen(bucket.last_at))}</div>
-      <div><b>관계 정보</b>
-        ${statusRow("연결", fmtDate(r.connected_at))}
-        ${statusRow("기념일", r.anniversary_date ? esc(r.anniversary_date) : `<span class="muted">없음</span>`)}
-        ${statusRow("시차", r.gapHours ? `${+r.gapHours.toFixed(1)}시간` : "같은 시간대")}
-        ${r.both_active_days_14 != null ? statusRow("동시 접속일 (14일)", `${fmtInt(r.both_active_days_14)}일`) : ""}
-        ${subscriptionRow(r)}
-        ${Number(r.moments) ? statusRow("모먼트", `${fmtInt(r.moments)}명 업로드`) : ""}</div>
-    </div></div>`;
+  const [cls, label] = coupleStatus(r.lastActive);
+  const names = r.members.map((m) => esc(m.nickname)).join(" · ") + (r.members.length < 2 ? ` <span class="muted">(파트너 없음)</span>` : "");
+  const plan = r.membership_state === "subscribed" ? SUBSCRIPTION_PLAN(r.subscription?.product_id) : "";
+  const dday = r.expiresInDays == null ? "" : r.expiresInDays < 0 ? " 만료" : ` D-${Math.ceil(r.expiresInDays)}`;
+  const tile = (label, value, sub) => `<div class="dr-tile"><span class="muted">${label}</span><b>${value}</b><span class="muted">${sub}</span></div>`;
+  const feat = (name, total, d14, traits, last) => `<tr><th scope="row">${name}</th><td class="num" data-l="누적">${fmtInt(total)}</td><td class="num" data-l="14일">${fmtInt(d14)}</td><td>${traits}</td><td data-l="최근 생성">${fmtWhen(last)}</td></tr>`;
+  const relation = [
+    statusRow("연결", `${fmtDate(r.connected_at)}`),
+    statusRow("기념일", r.anniversary_date ? esc(r.anniversary_date) : "없음"),
+    statusRow("시차", r.members.length === 2 && r.gapHours ? `${+r.gapHours.toFixed(1)}시간` : "같은 시간대"),
+    subscriptionRow(r),
+    !r.subscription ? statusRow("결제", lastData?.couple_journey?.[r.couple_id]?.purchased ? fmtDate(lastData.couple_journey[r.couple_id].purchased) : "없음") : "",
+    statusRow("모먼트", Number(r.moments) ? `${fmtInt(r.moments)}명 업로드` : "없음"),
+  ].join("");
+  return `<header class="dr-head">
+      <div class="dr-title">
+        <h2 id="drawer-title">${names}</h2>
+        <div class="dr-badges"><span class="badge ${cls}">${label}</span>${r.membership_state ? `<span class="badge plus">${MEMBERSHIP_BADGE[r.membership_state] ?? esc(r.membership_state)}${plan ? ` ${plan}` : ""}${dday}</span>` : ""}
+          <span class="muted">마지막 접속 ${fmtWhen(r.lastActive)}</span></div>
+      </div>
+      <div class="dr-nav">
+        ${idx >= 0 ? `<button class="icon" data-nav="-1" aria-label="이전 커플" ${idx <= 0 ? "disabled" : ""}><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <span class="muted">${fmtInt(idx + 1)} / ${fmtInt(total)}</span>
+        <button class="icon" data-nav="1" aria-label="다음 커플" ${idx >= total - 1 ? "disabled" : ""}><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : ""}
+        <button class="icon" data-close aria-label="닫기"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+    </header>
+    <div class="dr-tiles">
+      ${tile("둘 다 접속 (14일)", r.both_active_days_14 != null ? `${fmtInt(r.both_active_days_14)}일` : "—", `각자 ${r.members.map((m) => m.active_days_14.length).join(" · ")}일`)}
+      ${tile("일정 (14일)", fmtInt(cal.events_14d), `누적 ${fmtInt(cal.events_total)}`)}
+      ${tile("쪽지 (14일)", fmtInt(notes.notes_14d), `누적 ${fmtInt(notes.notes_total)} · 답장 ${pct(notes.replied, notes.notes_total)}`)}
+      ${tile("버킷 (14일)", fmtInt(bucket.ideas_14d), `누적 ${fmtInt(bucket.ideas_total)}`)}
+    </div>
+    <div class="dr-split">
+      <section class="dr-sec"><h3>여정 <span class="muted">시간순</span></h3>${journeyHtml(r) || `<div class="muted">기록 없음</div>`}</section>
+      <div class="dr-stack">
+        <section class="dr-sec"><h3>필요한 조치</h3>${r.needs.length ? `<div class="need-list">${r.needs.map((n) =>
+          `<div><span class="need ${n.level}">${n.label}</span><span class="muted">${n.why}</span></div>`).join("")}</div>` : `<div class="muted">없음 — 잘 쓰고 있어요</div>`}</section>
+        <section class="dr-sec"><h3>관계</h3>${relation}</section>
+      </div>
+    </div>
+    <section class="dr-sec"><h3>두 사람</h3><div class="members">${r.members.map(member).join("")}</div></section>
+    <section class="dr-sec"><h3>기능별</h3>
+      <div class="scroll"><table class="dr-feat"><thead><tr><th></th><th class="num">누적</th><th class="num">14일</th><th>특징</th><th>최근 생성</th></tr></thead><tbody>
+        ${feat("캘린더", cal.events_total, cal.events_14d, `공유 ${pct(cal.shared, cal.events_total)} · 반복 ${pct(cal.series, cal.events_total)} · 분류 ${pct(cal.categorized, cal.events_total)} · 연동 Apple ${fmtInt(r.synced.apple_events)} · Google ${fmtInt(r.synced.google_events)}`, cal.last_at)}
+        ${feat("쪽지", notes.notes_total, notes.notes_14d, `손그림 ${pct(notes.drawings, notes.notes_total)} · 답장 ${pct(notes.replied, notes.notes_total)}`, notes.last_at)}
+        ${feat("버킷", bucket.ideas_total, bucket.ideas_14d, `링크 ${pct(bucket.with_link, bucket.ideas_total)} · 사진 ${pct(bucket.with_image, bucket.ideas_total)} · 태그 ${pct(bucket.tagged, bucket.ideas_total)}`, bucket.last_at)}
+      </tbody></table></div>
+    </section>`;
 }
 
 // 0119 전 스냅샷(캐시된 응답 등)에서도 표가 비지 않게 옛 표를 남긴다.
@@ -1203,11 +1281,11 @@ function renderUnpaired(data) {
       (invites != null ? statusRow("유효한 초대 코드", `${fmtInt(invites)}개`) : "")
     : "";
   $("unpaired").innerHTML = summary + (un.length
-    ? `<details class="unpaired"><summary>미연결 계정 ${un.length}명</summary><table><tbody>
+    ? `<details class="unpaired"><summary>미연결 계정 ${un.length}명</summary><div class="fold-scroll"><table><tbody>
         ${un.map((u) => `<tr><td>${esc(u.nickname)}</td>
           <td title="${u.created_at}">가입 ${fmtWhen(u.created_at)}</td>
           <td title="${u.last_active_at ?? ""}">접속 ${fmtWhen(u.last_active_at)}</td></tr>`).join("")}
-      </tbody></table></details>`
+      </tbody></table></div></details>`
     : `<div class="empty">모든 계정이 파트너와 연결되어 있습니다.</div>`);
 }
 
@@ -1854,9 +1932,11 @@ let ecoFilter = null; // { label, ids: Set<couple_id> }
 function drillCouples(label, ids) {
   ecoFilter = { label, ids: new Set(ids) };
   needFilter = null;
-  openCouple = ids.length === 1 ? ids[0] : null;
+  openCouple = null;
   renderCouples(lastData);
   selectTab("couples");
+  // 한 커플이면 바로 상세 패널을 연다(맥박 줄·여정 한 칸에서 넘어온 경우).
+  if (ids.length === 1) openCoupleDrawer(ids[0]);
   // 탭 막대가 위에 붙어 있어서 그만큼 덜 내린다 — 안 그러면 '고른 커플' 띠가 막대 밑에 숨는다.
   const bar = document.querySelector(".tabbar")?.getBoundingClientRect().height ?? 0;
   window.scrollTo({ top: $("couple-table").getBoundingClientRect().top + window.scrollY - bar - 12 });
@@ -2124,9 +2204,9 @@ function journeyHtml(r) {
   const steps = JOURNEY_LABELS.filter(([k]) => j[k]).map(([k, label]) => ({ k, label, t: ms(j[k]) }))
     .sort((a, b) => a.t - b.t || (a.k === "last_active") - (b.k === "last_active"));
   const missing = JOURNEY_EXPECTED.filter((k) => !j[k]).map((k) => JOURNEY_LABELS.find((x) => x[0] === k)[1]);
-  return `<div class="journey">${steps.map((s) => `<span class="jstep ${s.k}">
-      <b>${s.label}</b><span class="muted" title="${new Date(s.t).toLocaleString("ko-KR")}">${s.k === "connected" ? fmtDate(j.connected) : rel(s.t)}</span></span>`).join(`<span class="jarrow">›</span>`)}</div>
-    ${missing.length ? `<div class="muted" style="font-size:12px;margin:4px 0 10px">아직 없음: ${missing.join(" · ")}</div>` : ""}`;
+  return `<ol class="timeline">${steps.map((s) => `<li class="${s.k}"><b>${s.label}</b>
+      <span class="muted" title="${new Date(s.t).toLocaleString("ko-KR")}">${s.k === "connected" ? fmtDate(j.connected) : rel(s.t)}</span></li>`).join("")}</ol>
+    ${missing.length ? `<div class="tl-missing"><span class="muted">아직 없음</span>${missing.map((m) => `<span>${m}</span>`).join("")}</div>` : ""}`;
 }
 
 // ── 매출: 결제액(0148·0149) ─────────────────────────────────────────────────

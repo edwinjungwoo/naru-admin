@@ -524,3 +524,83 @@
   /* 버전은 한 줄 막대 + 범례 — 카드 하나에 줄 넷을 세우면 키만 커진다. */
   .ver-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: 13px; }
   .ver-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 5px; margin-right: 6px; }
+
+  /* ── 커플 상세 패널 ── 표 안에 펼치면 표 스크롤 상자(560px)에 갇히고 카드 폭을 넘어 잘렸다.
+     오른쪽에서 여는 패널로 꺼내 표는 그대로 두고, ↑↓로 다음 커플을 넘겨 본다. 폰에선 화면 전체. */
+  html.drawer-open { overflow: hidden; }
+  #drawer-backdrop { position: fixed; inset: 0; z-index: 20; background: rgb(20 14 30 / 0.32); }
+  #couple-drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 21; width: min(860px, 100vw);
+    overflow-y: auto; overscroll-behavior: contain; background: var(--canvas); padding: 0 24px 32px;
+    box-shadow: -16px 0 48px rgb(0 0 0 / 0.18); outline: none; }
+  #couple-drawer.enter { animation: drawer-in 0.18s ease-out; }
+  @keyframes drawer-in { from { transform: translateX(28px); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { #couple-drawer.enter { animation: none; } }
+  .dr-head { position: sticky; top: 0; z-index: 2; background: var(--canvas); display: flex; justify-content: space-between;
+    align-items: flex-start; gap: 12px; padding: 22px 0 14px; }
+  .dr-title h2 { font-size: 22px; font-weight: 800; margin: 0 0 6px; overflow-wrap: anywhere; }
+  .dr-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+  .dr-nav { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; font-size: 12px; }
+  .dr-nav > span { line-height: 34px; min-width: 52px; text-align: center; }
+  .dr-nav button.icon { margin: 0; padding: 0; width: 34px; height: 34px; border-radius: 10px; border: 0; background: var(--surface);
+    color: var(--ink); font-size: 15px; cursor: pointer; display: grid; place-items: center; }
+  .dr-nav button.icon:disabled { opacity: 0.35; cursor: default; }
+  .dr-nav button.icon:focus-visible { outline: 2px solid var(--tide); outline-offset: 2px; }
+  .dr-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .dr-tile { background: var(--surface); border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .dr-tile > .muted { font-size: 12px; }
+  .dr-tile > b { font-size: 26px; font-weight: 800; line-height: 1.2; }
+  .dr-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-top: 12px; }
+  .dr-stack { display: flex; flex-direction: column; gap: 12px; }
+  .dr-stack > .dr-sec:last-child { flex: 1; }
+  /* 여정이 옆 기둥보다 짧으면 점을 고르게 벌린다 — 카드 밑에 빈 구멍이 남지 않게. */
+  .dr-split > .dr-sec { display: flex; flex-direction: column; }
+  .dr-split > .dr-sec > .timeline { flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+  .dr-sec { background: var(--surface); border-radius: 18px; padding: 16px 18px; min-width: 0; }
+  .dr-split .dr-sec, .dr-stack .dr-sec { margin-top: 0; }
+  #couple-drawer > .dr-sec { margin-top: 12px; }
+  .dr-sec h3 { font-size: 15px; font-weight: 700; margin: 0 0 10px; display: flex; gap: 8px; align-items: baseline; }
+  .dr-sec h3 .muted { font-weight: 400; font-size: 12px; }
+  .dr-sec .need-list { gap: 8px; }
+  .dr-sec .need-list > div { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+  /* 여정: 세로 시간표 — 가로 칩 줄은 단계가 늘면 두 줄로 꺾여 순서가 안 읽혔다. */
+  .timeline { list-style: none; padding: 0; margin: 0; position: relative; }
+  .timeline li { position: relative; display: flex; justify-content: space-between; gap: 12px; padding: 5px 0 5px 20px; font-size: 13px; }
+  .timeline li::before { content: ""; position: absolute; left: 4px; top: 11px; width: 8px; height: 8px; border-radius: 50%; background: var(--tide); }
+  .timeline::before { content: ""; position: absolute; left: 7.5px; top: 15px; bottom: 15px; width: 1px; background: var(--line); }
+  .timeline li b { font-weight: 600; }
+  .timeline li.connected::before, .timeline li.purchased::before { background: var(--deep-water); width: 10px; height: 10px; left: 3px; top: 10px; }
+  .timeline li.trial_ended::before { background: var(--sunset); }
+  .timeline li.last_active b { color: var(--secondary-ink); font-weight: 500; }
+  .tl-missing { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; }
+  .tl-missing > span:not(.muted) { padding: 2px 8px; border-radius: 999px; border: 1px dashed var(--line); color: var(--secondary-ink); }
+  #couple-drawer .members { gap: 12px; }
+  #couple-drawer .member { border: 0; background: var(--subtle); border-radius: 14px; padding: 12px 14px; }
+  .member-head b { font-size: 15px; }
+  .member-days { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0 4px; font-size: 13px; }
+  .member-days b { font-size: 18px; font-weight: 800; margin-right: 2px; }
+  .member-days .strip i { width: 9px; height: 14px; }
+  table.dr-feat { width: 100%; font-size: 13px; }
+  table.dr-feat th[scope="row"] { font-weight: 600; text-align: left; }
+  table.dr-feat td:nth-child(4), table.dr-feat th:nth-child(4) { white-space: normal; text-align: left; color: var(--secondary-ink); padding-left: 20px; }
+  .ov tr.couple-row.open > td { background: color-mix(in srgb, var(--tide) 14%, transparent); }
+  .fold-scroll { max-height: 360px; overflow: auto; }
+  #countries .more-rows { display: contents; }
+  @media (min-width: 1000px) {
+    .ov .card > #countries > details[open] .more-rows { display: grid; grid-template-columns: 1fr 1fr; column-gap: 36px; }
+  }
+  @media (max-width: 700px) {
+    #couple-drawer { padding: 0 14px 24px; }
+    .dr-head { flex-direction: column-reverse; padding-top: 12px; }
+    .dr-nav { align-self: stretch; justify-content: flex-end; }
+    .dr-tiles { grid-template-columns: 1fr 1fr; }
+    .dr-split { grid-template-columns: 1fr; }
+    /* 다섯 칸 표는 폰 폭에서 '특징'이 한두 글자씩 꺾인다 — 기능마다 두 줄 묶음으로. */
+    table.dr-feat thead { display: none; }
+    table.dr-feat tbody { display: block; }
+    table.dr-feat tr { display: grid; grid-template-columns: 1fr auto auto; column-gap: 14px; row-gap: 3px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+    table.dr-feat tr:last-child { border-bottom: 0; }
+    table.dr-feat th, table.dr-feat td { border: 0; padding: 0; text-align: left; }
+    table.dr-feat td:nth-child(4), table.dr-feat td:nth-child(5) { grid-column: 1 / -1; padding-left: 0; }
+    table.dr-feat td[data-l]::before { content: attr(data-l) " "; color: var(--secondary-ink); font-size: 12px; }
+  }
+
