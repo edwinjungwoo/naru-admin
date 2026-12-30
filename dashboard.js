@@ -10,7 +10,7 @@ const KOREAN_STEP_NAMES = {
   // 앱 계측 단계(analytics.funnel_overall)
   onboarding_started: "온보딩 시작", timezone_confirmed: "시간대 확인",
   partner_setup_started: "파트너 설정 시작", partner_invite_sent: "초대 발송",
-  dual_timezone_event_viewed: "두 시간대 일정 확인 ①", notification_value_screen_viewed: "알림 안내 화면 조회",
+  dual_timezone_event_viewed: "보낸 뒤 예시 화면 봄 ①", notification_value_screen_viewed: "알림 안내 화면 조회",
   notification_permission_requested: "알림 권한 요청", notification_permission_granted: "알림 허용",
   notification_permission_denied: "알림 거부", notification_ask_deferred: "알림 요청 보류",
   first_notification_configured: "첫 알림 설정 ②",
@@ -18,7 +18,9 @@ const KOREAN_STEP_NAMES = {
   calendar_permission_denied: "캘린더 거부", onboarding_completed: "커플 연결",
   home_viewed_after_onboarding: "홈 도달", first_note_created: "첫 쪽지", first_idea_saved: "첫 버킷",
   paywall_viewed: "페이월 조회", trial_ended_paywall_viewed: "체험 종료 페이월 조회",
-  paywall_tier_selected: "요금제 선택", purchase_started: "결제 시작",
+  paywall_tier_selected: "요금제 선택", purchase_tapped: "결제 버튼 누름",
+  purchase_blocked_unconfirmed: "결제 막힘 · 상태 확인 실패", purchase_blocked_access: "결제 막힘 · 연결 없음·이미 결제됨",
+  purchase_started: "결제 시작",
   purchase_succeeded: "결제 성공", purchase_cancelled: "결제 취소", purchase_failed: "결제 실패",
   trial_ended_paywall_continued_free: "체험 종료 → 무료로 계속", trial_ended_paywall_left_app: "체험 종료 페이월에서 앱 떠남",
   paywall_products_unavailable: "상품 못 불러옴",
@@ -43,6 +45,9 @@ const KOREAN_STEP_NAMES = {
   invitee_code_pasted: "코드 붙여넣음", invitee_switched_to_inviter: "받는 화면 → 내가 초대",
   widget_nudge_viewed: "위젯 안내 노출", widget_nudge_opened: "위젯 안내 열람", widget_nudge_dismissed: "위젯 안내 닫음",
   drawing_widget_nudge_viewed: "낙서 위젯 안내 노출", drawing_widget_nudge_opened: "낙서 위젯 안내 열람", drawing_widget_nudge_dismissed: "낙서 위젯 안내 닫음",
+  trial_start_event_tapped: "체험 시작 → 일정 적기", trial_start_calendar_tapped: "체험 시작 → 캘린더 연결",
+  calendar_widget_guide_viewed: "캘린더 위젯 안내 봄 · 일정 직후", widget_placed_after_guide: "안내 뒤 위젯 올림",
+  moment_widget_nudge_viewed: "모먼트 위젯 안내 노출", moment_widget_nudge_opened: "모먼트 위젯 안내 열람", moment_widget_nudge_dismissed: "모먼트 위젯 안내 닫음",
   widget_nudge_partner_viewed: "위젯 안내 노출 · 상대가 올린 뒤",
   partner_invite_qr_shown: "초대 QR 보여 줌", invite_accept_failed_invalid: "초대 코드 틀림·만료",
   first_week_checklist_viewed: "첫 주 체크리스트 노출", first_week_checklist_item_tapped: "첫 주 체크리스트 항목 누름",
@@ -761,6 +766,8 @@ const NUDGE_GROUPS = [
   ["초대받은 쪽", ["invitee_entry_chosen", "invitee_paste_card_shown", "invitee_code_pasted", "invitee_switched_to_inviter"]],
   ["위젯 안내", ["widget_nudge_viewed", "widget_nudge_opened", "widget_nudge_dismissed"]],
   ["낙서 위젯 안내", ["drawing_widget_nudge_viewed", "drawing_widget_nudge_opened", "drawing_widget_nudge_dismissed"]],
+  ["모먼트 위젯 안내", ["moment_widget_nudge_viewed", "moment_widget_nudge_opened", "moment_widget_nudge_dismissed"]],
+  ["체험 첫날", ["trial_start_event_tapped", "trial_start_calendar_tapped", "calendar_widget_guide_viewed", "widget_placed_after_guide"]],
 ];
 function renderNudges(rows) {
   const el = $("nudges");
